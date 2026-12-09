@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>Scoreboard</title>
+  <style>
+    :root { --bg: #0b0f1a; --card: #151b2b; --text: #e8ecf5; --muted: #8b93a7; --accent: #1677ff; --error: #ff6b6b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom)); }
+    main { width: 100%; max-width: 420px; background: var(--card); border-radius: 16px; padding: 28px 24px; }
+    h1 { margin: 0 0 4px; font-size: 24px; }
+    p { margin: 0 0 20px; color: var(--muted); }
+    label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+    input { width: 100%; padding: 14px; font-size: 18px; border-radius: 10px; border: 1px solid #2a3350;
+      background: var(--bg); color: var(--text); }
+    input:focus { outline: 2px solid var(--accent); border-color: transparent; }
+    button { width: 100%; margin-top: 16px; padding: 14px; font-size: 18px; font-weight: 600; border: 0;
+      border-radius: 10px; background: var(--accent); color: #fff; }
+    button:disabled { opacity: .6; }
+    button.secondary { background: transparent; color: var(--muted); font-weight: 400; margin-top: 8px; }
+    .msg { min-height: 24px; margin-top: 14px; font-size: 14px; }
+    .msg.error { color: var(--error); }
+    .hint { margin-top: 20px; font-size: 13px; color: var(--muted); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Scoreboard</h1>
+    <p>Connect to the Scoreboard server running on the venue laptop.</p>
+
+    <section id="connecting" hidden>
+      <div class="msg" id="connectingText"></div>
+      <button type="button" class="secondary" id="changeBtn">Use a different server</button>
+    </section>
+
+    <form id="form" hidden>
+      <label for="server">Server address</label>
+      <input id="server" name="server" type="url" inputmode="url" autocomplete="off" autocapitalize="off"
+             spellcheck="false" placeholder="192.168.1.20:8080" required />
+      <button type="submit" id="connectBtn">Connect</button>
+      <div class="msg" id="msg" role="status"></div>
+      <div class="hint">
+        On the laptop, open Scoreboard and choose <strong>Connect a phone</strong> to see the address,
+        or scan its QR code with your phone's camera. The phone must be on the same Wi-Fi network.
+      </div>
+    </form>
+  </main>
+
+  <script>
+    (function () {
+      var STORAGE_KEY = "scoreboard.server";
+      var DEFAULT_PORT = "8080";
+      var AUTO_CONNECT_SECONDS = 2;
+
+      var form = document.getElementById("form");
+      var input = document.getElementById("server");
+      var msg = document.getElementById("msg");
+      var connectBtn = document.getElementById("connectBtn");
+      var connecting = document.getElementById("connecting");
+      var connectingText = document.getElementById("connectingText");
+      var timer = null;
+
+      // Accepts "192.168.1.20", "192.168.1.20:8080" or a full http(s) URL.
+      function normalise(raw) {
+        var value = (raw || "").trim();
+        if (!value) return null;
+        if (!/^https?:\/\//i.test(value)) value = "http://" + value;
+        var url;
+        try { url = new URL(value); } catch (e) { return null; }
+        if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+        if (!url.port && url.protocol === "http:") url.port = DEFAULT_PORT;
+        return url.origin;
+      }
+
+      function showError(text) {
+        msg.textContent = text;
+        msg.className = "msg error";
+      }
+
+      function showForm() {
+        if (timer) { clearInterval(timer); timer = null; }
+        connecting.hidden = true;
+        form.hidden = false;
+      }
+
+      // Checks the server answers before leaving this page, so a typo shows an error here.
+      function reachable(origin) {
+        var controller = new AbortController();
+        var t = setTimeout(function () { controller.abort(); }, 5000);
+        return fetch(origin + "/", { mode: "no-cors", cache: "no-store", signal: controller.signal })
+          .then(function () { return true; }, function () { return false; })
+          .finally(function () { clearTimeout(t); });
+      }
+
+      function go(origin) {
+        localStorage.setItem(STORAGE_KEY, origin);
+        window.location.replace(origin + "/");
+      }
+
+      function connect(origin) {
+        connectBtn.disabled = true;
+        msg.className = "msg";
+        msg.textContent = "Connecting to " + origin + "…";
+        reachable(origin).then(function (ok) {
+          connectBtn.disabled = false;
+          if (ok) { go(origin); return; }
+          showError("Couldn't reach " + origin + ". Check the address, that Scoreboard is running on the laptop, and that this phone is on the same Wi-Fi.");
+        });
+      }
+
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var origin = normalise(input.value);
+        if (!origin) { showError("Enter an address like 192.168.1.20:8080"); return; }
+        connect(origin);
+      });
+
+      document.getElementById("changeBtn").addEventListener("click", showForm);
+
+      var params = new URLSearchParams(window.location.search);
+      var fromLink = normalise(params.get("server"));
+      var failed = params.has("failed");
+      var saved = localStorage.getItem(STORAGE_KEY);
+      var nav = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+      var cameBack = nav && nav.type === "back_forward";
+
+      if (saved) input.value = saved.replace(/^http:\/\//, "");
+
+      if (fromLink) {
+        // Opened from the "Connect a phone" QR code: scoreboard://connect?server=...
+        input.value = fromLink.replace(/^http:\/\//, "");
+        showForm();
+        connect(fromLink);
+      } else if (failed) {
+        showForm();
+        showError("Lost connection to " + (saved || "the server") + ". Check the laptop and Wi-Fi, then tap Connect.");
+      } else if (saved && !cameBack) {
+        // Reconnect to the last server after a short pause, so there's a chance to switch.
+        var left = AUTO_CONNECT_SECONDS;
+        connecting.hidden = false;
+        connectingText.textContent = "Connecting to " + saved + "…";
+        timer = setInterval(function () {
+          left -= 1;
+          if (left > 0) return;
+          clearInterval(timer); timer = null;
+          reachable(saved).then(function (ok) {
+            if (connecting.hidden) return; // user chose a different server meanwhile
+            if (ok) { go(saved); return; }
+            showForm();
+            showError("Couldn't reach " + saved + ". Check the laptop and Wi-Fi, then tap Connect.");
+          });
+        }, 1000);
+      } else {
+        showForm();
+      }
+    })();
+  </script>
+</body>
+</html>

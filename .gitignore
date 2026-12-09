@@ -1,5 +1,7 @@
 .env
 scoreboard
+# ...but not the Android app's Java package folder
+!mobile/android/app/src/main/java/io/github/ubaniak/scoreboard/
 scoreboard.db
 scoreboard.db
 cmd/frontend/dist

@@ -158,6 +158,15 @@ For `arm64` or `armhf` (Raspberry Pi), use the matching `.deb` file.
 
 ---
 
+### Android — phones for judges, announcers and the score panel
+
+Install `scoreboard.apk` from the releases page on each phone, open it, and enter the
+server address (or scan the QR code under **Devices → Android App**). The phone must be on
+the same Wi-Fi as the computer running Scoreboard. See [mobile/README.md](mobile/README.md)
+for how the app works, local builds and release signing.
+
+---
+
 ### First-time setup
 
 On the **first launch** (no admin account exists yet), the app automatically redirects to the setup wizard at `http://localhost:8080/setup`:
