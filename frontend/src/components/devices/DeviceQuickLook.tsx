@@ -5,6 +5,7 @@ import {
 import { Button, QRCode, Space, Tabs, Typography } from "antd";
 import type { JudgeDevice } from "../../entities/device";
 import { ActionMenu } from "../actionMenu/actionMenu";
+import { AndroidAppTab } from "./AndroidAppTab";
 import { DeviceConnections } from "./DeviceConnections";
 
 const { Text } = Typography;
@@ -82,6 +83,11 @@ export const DeviceQuickLook = ({
       key: "scorePanel",
       label: "Score Panel",
       children: <ScorePanelTab baseUrl={baseUrl} />,
+    },
+    {
+      key: "androidApp",
+      label: "Android App",
+      children: <AndroidAppTab baseUrl={baseUrl} />,
     },
   ];
 

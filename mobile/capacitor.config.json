@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.ubaniak.scoreboard",
+  "appName": "Scoreboard",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true,
+    "allowNavigation": ["*"],
+    "errorPath": "error.html"
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
