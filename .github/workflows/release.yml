@@ -120,6 +120,10 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: android-actions/setup-android@v3
+        with:
+          # The default also asks for the retired "tools" package, which fails.
+          # Gradle downloads the SDK platform and build tools it needs.
+          packages: platform-tools
       - run: npm ci
         working-directory: mobile
       - run: npx cap sync android
